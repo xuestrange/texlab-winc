@@ -99,3 +99,12 @@ function workspaceRoot(file) {
     if (dirname(dir) === dir) return start;
   }
 }
+
+function parseJsonc(source) {
+  // Consume strings as tokens so comments and commas in paths are preserved.
+  const plain = source.replace(/^\uFEFF/, '').replace(
+    /"(?:[^"\\]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+    token => token.startsWith('"') ? token : ' ');
+  return JSON.parse(plain.replace(/"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])/g,
+    token => token === ',' ? '' : token));
+}

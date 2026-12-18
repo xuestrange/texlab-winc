@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // GPL-3.0-only. Generated from src/ by tools/bundle.mjs.
 // ---- src/config.js ----
 import * as fs from 'node:fs';
@@ -102,6 +103,15 @@ function workspaceRoot(file) {
   }
 }
 
+function parseJsonc(source) {
+  // Consume strings as tokens so comments and commas in paths are preserved.
+  const plain = source.replace(/^\uFEFF/, '').replace(
+    /"(?:[^"\\]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+    token => token.startsWith('"') ? token : ' ');
+  return JSON.parse(plain.replace(/"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])/g,
+    token => token === ',' ? '' : token));
+}
+
 // ---- src/text.js ----
 function lineIndex(text) {
   const starts = [0];
@@ -196,7 +206,7 @@ class Session {
   docs = new Map();
   sequence = 0;
   messages = [];
-  builds = new Set();
+  builds = new Map();
   constructor(config, cwd, proxy = false) {
     this.config = config;
     this.proxy = proxy;
@@ -259,7 +269,7 @@ class Session {
       if (this.messages.length > 18) this.messages.shift();
     }
     if (method === '$/progress') {
-      if (params.value.kind === 'begin' && params.value.title === 'Building') this.builds.add(params.token);
+      if (params.value.kind === 'begin' && params.value.title === 'Building') this.builds.set(params.token, params.value.message);
       if (params.value.kind === 'end') this.builds.delete(params.token);
     }
     if (this.proxy) {
@@ -411,6 +421,11 @@ async function serve(session) {
         const req = JSON.parse(buf);
         if (req.secret !== secret) return socket.destroy();
         const doc = Array.from(session.docs).find(([key]) => digest(key) === req.doc)?.[1];
+        if (req.action === 'preview.busy') {
+          const busy = session.activeBuild || session.builds.size;
+          const root = Array.from(session.builds.values()).some(uri => uri && digest(canonical(uri)) === req.doc);
+          return reply((doc && busy) || root ? { result: true } : { skip: true });
+        }
         const cancel = req.action === 'latex.build.cancel';
         if (!doc || (cancel ? !session.activeBuild && !session.builds.size :
           !session.proxy || digest(doc.text) !== req.text ||
@@ -448,7 +463,7 @@ function exchange(path, request) {
     socket.setTimeout(1200, () => socket.destroy(Error('Session unavailable')));
     socket.on('connect', () => {
       sent = true;
-      socket.setTimeout(0);
+      socket.setTimeout(request.action === 'preview.busy' ? 1000 : 0);
       socket.write(JSON.stringify(request) + '\n');
     });
     socket.on('data', data => { body += data; });
@@ -743,6 +758,220 @@ async function cli(action, args) {
   }
 }
 
+// ---- src/setup.js ----
+// Explicit commands only. Winc does not inject plugin variables into latex.path.
+function wincHome(cache = false) {
+  const base = mac ? join(homedir(), 'Library', cache ? 'Caches' : 'Application Support') :
+    (cache ? process.env.XDG_CACHE_HOME : process.env.XDG_CONFIG_HOME);
+  return join(base?.startsWith('/') ? base : join(homedir(), cache ? '.cache' : '.config'), 'winc');
+}
+
+const xeRecipe = {
+  'texlab.build.executable': 'latexmk',
+  'texlab.build.args': JSON.stringify(['-xelatex', '-synctex=1', '-interaction=nonstopmode',
+    '-file-line-error', '-output-directory=./build', '%f']),
+  'texlab.build.auxDirectory': './build',
+  'texlab.build.logDirectory': './build',
+  'texlab.build.pdfDirectory': './build',
+  'texlab.build.filename': '',
+};
+const nativeViewer = {
+  'texlab.build.forwardSearchAfter': false,
+  'texlab.forwardSearch.executable': '',
+  'texlab.forwardSearch.args': '[]',
+};
+
+function configurePreview(action, args) {
+  const home = wincHome();
+  const file = join(home, 'config.json');
+  const script = join(home, 'plugins', manifest.id, 'lib', 'main.mjs');
+  if (win || fs.realpathSync(script) !== fileURLToPath(import.meta.url))
+    throw Error('Run preview setup from the installed Winc plugin on macOS or Linux.');
+  const restore = action === 'preview.restore';
+  const dir = join(home, 'backups', manifest.id);
+  const baseline = join(dir, 'preview-before.json');
+  if (!fs.lstatSync(file).isFile()) throw Error('Expected a regular Winc config.json');
+  const raw = fs.readFileSync(file, 'utf8');
+  const value = parseJsonc(raw);
+  const current = ((value.plugins ??= {}).settings ??= {})[manifest.id] ??= {};
+  const commands = (value.lsp ??= {}).commands ??= {};
+  value.latex ??= {};
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const before = fs.existsSync(baseline) ? JSON.parse(fs.readFileSync(baseline, 'utf8')) : null;
+  const copy = (target, source, key) => {
+    if (Object.hasOwn(source ?? {}, key)) target[key] = source[key];
+    else delete target[key];
+  };
+  const backup = before ?? { config: parseJsonc(raw), recipe: false, light: false };
+  const previous = backup.config;
+  if (restore) {
+    if (!before) throw Error('No preview setup to restore.');
+    copy(value.latex, previous.latex, 'path');
+    if (backup.light) copy(value, previous, 'theme');
+    for (const lang of ['latex', 'bibtex']) copy(commands, previous.lsp?.commands, lang);
+    for (const key of Object.keys({ ...nativeViewer, ...backup.recipe && xeRecipe }))
+      copy(current, previous.plugins?.settings?.[manifest.id], key);
+  } else {
+    if (args.length !== 2 || !['--light', '--theme'].includes(args[0]) || !['--xelatex', '--keep'].includes(args[1]))
+      throw Error('Select the preview options in Winc.');
+    fs.chmodSync(script, 0o755);
+    value.latex.path = script;
+    if (args.includes('--light')) { value.theme = 'light'; backup.light = true; }
+    else if (backup.light) { copy(value, previous, 'theme'); backup.light = false; }
+    delete commands.latex;
+    delete commands.bibtex;
+    Object.assign(current, nativeViewer);
+    if (args.includes('--xelatex')) { Object.assign(current, xeRecipe); backup.recipe = true; }
+  }
+
+  // Save a byte-for-byte backup (including JSONC comments), then atomically
+  // replace the configuration. Never change plugin approvals or workspace state.
+  const stamp = Date.now() + '-' + randomBytes(4).toString('hex');
+  const save = (target, text) => fs.writeFileSync(target, text, { mode: 0o600, flag: 'wx' });
+  const replace = (target, data) => {
+    const temp = target + '.' + stamp;
+    save(temp, JSON.stringify(data, null, 2) + '\n');
+    fs.renameSync(temp, target);
+  };
+  if (fs.readFileSync(file, 'utf8') !== raw) throw Error('Winc settings changed. Please retry.');
+  save(join(dir, 'config-' + stamp + '.json'), raw);
+  if (!restore) replace(baseline, backup);
+  replace(file, value);
+  if (restore) fs.unlinkSync(baseline);
+  return restore ? 'Previous preview settings restored.' : 'Preview configured. Open a .tex file and press Ctrl+Alt+F.';
+}
+
+// ---- src/preview.js ----
+// Winc 0.3.798 invokes its LaTeX program in the main document's directory.
+// The only outputs we publish are the three files consumed by Winc.
+function regularFile(path) {
+  try {
+    const stat = fs.statSync(path);
+    return stat.isFile() ? stat : null;
+  } catch { return null; }
+}
+
+// Validate both ends without loading a large slide deck into memory.
+function completePdf(path) {
+  const stat = regularFile(path);
+  if (!stat || stat.size < 10) return false;
+  const fd = fs.openSync(path, 'r');
+  try {
+    const bytes = Buffer.alloc(Math.min(2048, stat.size));
+    fs.readSync(fd, bytes, 0, 5, 0);
+    if (!bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) return false;
+    const count = fs.readSync(fd, bytes, 0, bytes.length, stat.size - bytes.length);
+    return bytes.subarray(0, count).includes('%%EOF');
+  } finally { fs.closeSync(fd); }
+}
+
+function previewSettings() {
+  const path = join(wincHome(), 'config.json');
+  const values = parseJsonc(fs.readFileSync(path, 'utf8')).plugins?.settings?.[manifest.id] ?? {};
+  const env = {};
+  for (const [key, value] of Object.entries(values))
+    if (key.startsWith('texlab.build.')) env['TX_' + key.replaceAll('.', '_')] = value;
+  return configuration([], env).texlab.build;
+}
+
+function currentOutput(file, stem, build) {
+  const job = (build.filename || build.args.find(a => /^--?jobname=/.test(a))?.split('=')[1]
+    || stem).replace(/\.pdf$/i, '');
+  if (!job || basename(job) !== job) return;
+  const candidates = [build.pdfDirectory, build.auxDirectory, build.logDirectory];
+  const find = (suffix, folders = candidates) =>
+    folders.map(dir => resolve(dir, job + suffix)).find(regularFile);
+  const pdf = find('.pdf', [build.pdfDirectory]);
+  const stamp = pdf && regularFile(pdf)?.mtimeMs;
+  if (!stamp || stamp < fs.statSync(file).mtimeMs || !completePdf(pdf)) return;
+  // latexmk records included chapters, graphics and other inputs in .fls.
+  // Ignore generated aux files that are routinely rewritten after the PDF.
+  const fls = find('.fls');
+  if (fls && regularFile(fls).size < 16 * 1024 * 1024) {
+    const inputs = new Set(fs.readFileSync(fls, 'utf8').split(/\r?\n/));
+    for (const line of inputs) {
+      if (!/^INPUT .+\.(tex|sty|cls|bib|bst|cfg|def|ltx|eps|png|jpe?g|pdf|svg|tikz|csv|dat)$/i.test(line)) continue;
+      const path = resolve(line.slice(6));
+      if (path !== pdf && (regularFile(path)?.mtimeMs ?? Infinity) > stamp) return;
+    }
+  }
+  return { '.pdf': pdf, '.synctex.gz': find('.synctex.gz'),
+    '.log': find('.log', [build.logDirectory, ...candidates]) };
+}
+
+async function waitForBuild(file, fresh) {
+  // A dirty F5 causes Winc to save and schedule preview just before launching
+  // the build command. Give that process a chance to start, then wait for it.
+  const doc = { uri: pathToFileURL(file).href, text: '' };
+  const busy = async () => (await relay('preview.busy', doc, null, {}).catch(() => null))?.result;
+  const sleep = ms => new Promise(done => setTimeout(done, ms));
+  const deadline = Date.now() + (fresh ? 0 : 400);
+  do {
+    if (await busy()) {
+      let count = 0;
+      do {
+        await sleep(125);
+        if (++count % 200 === 0) console.error('Waiting for TexLab…');
+        if (count >= 28000) throw Error('Timed out waiting for TexLab');
+      } while (await busy());
+      return true;
+    }
+    if (Date.now() >= deadline) return false;
+    await sleep(80);
+  } while (true);
+}
+
+async function nativePreview(args) {
+  const name = args.at(-1);
+  if (!/^\.\/[^/]+\.(?:tex|ltx|latex)$/i.test(name) || !regularFile(name) ||
+      !args.at(-2)?.startsWith('-outdir=')) throw Error('Invalid Winc preview arguments');
+  const file = resolve(name);
+  const stem = basename(file, extname(file));
+  const cache = resolve(args.at(-2).slice(8));
+  const key = basename(cache);
+  if (dirname(cache) !== join(wincHome(true), 'latex') || key.slice(0, -17).normalize() !== stem.normalize()
+      || !/-[0-9a-f]{16}$/.test(key) || !fs.lstatSync(cache).isDirectory())
+    throw Error('Expected a private Winc LaTeX cache directory');
+
+  const build = previewSettings();
+  const waited = await waitForBuild(file, currentOutput(file, stem, build));
+  const output = currentOutput(file, stem, build);
+  const stage = fs.mkdtempSync(join(cache, '.texlab-'));
+  try {
+    if (output) {
+      for (const [suffix, source] of Object.entries(output))
+        if (source) fs.copyFileSync(source, join(stage, stem + suffix));
+    } else {
+      if (waited) throw Error('TexLab did not produce a current PDF. Check the build output directory.');
+      // Do not auto-run the user's F5 command, shell escapes or project RCs.
+      // Keep Winc's -norc/-r choices, magic comment and explicit engine flags.
+      const forwarded = [...args];
+      forwarded[forwarded.length - 2] = '-outdir=' + stage;
+      const pdfFlag = forwarded.indexOf('-pdf');
+      if (pdfFlag >= 0 && !forwarded.includes('-norc') &&
+          !/^\s*%\s*!\s*TeX\s+program\s*=/im.test(fs.readFileSync(file, 'utf8').slice(0, 8192))) {
+        const engine = build.args.findLast(a => ['-xelatex', '-lualatex', '-pdf'].includes(a));
+        if (engine) forwarded[pdfFlag] = engine;
+      }
+      const result = spawnSync('latexmk', forwarded, { env: childEnvironment(), stdio: 'inherit' });
+      if (result.error) throw result.error;
+      if (result.status !== 0) {
+        const log = join(stage, stem + '.log');
+        if (regularFile(log)) fs.renameSync(log, join(cache, stem + '.log'));
+        throw Error('Preview compilation failed');
+      }
+    }
+    const pdf = join(stage, stem + '.pdf');
+    if (!completePdf(pdf)) throw Error('No complete PDF generated');
+    for (const suffix of ['.log', '.synctex.gz', '.pdf']) {
+      const from = join(stage, stem + suffix);
+      const to = join(cache, stem + suffix);
+      if (regularFile(from)) fs.renameSync(from, to);
+      else fs.rmSync(to, { force: true });
+    }
+  } finally { fs.rmSync(stage, { recursive: true, force: true }); }
+}
+
 // ---- src/main.js ----
 async function proxy(args) {
   const session = new Session(configuration(args), process.cwd(), true);
@@ -760,12 +989,15 @@ async function proxy(args) {
   if (code) throw session.failure;
 }
 
-export { configuration, cursor, editText, graphHtml, readRpc, writeRpc, serverOptions, localEdit };
+export { parseJsonc, configuration, cursor, editText, graphHtml, readRpc, writeRpc, serverOptions, localEdit };
 
 if (process.argv[1] && canonical(pathToFileURL(process.argv[1]).href) === canonical(import.meta.url)) {
   const [action, ...args] = process.argv.slice(2);
   try {
     if (action === 'lsp') await proxy(args);
+    else if (action?.startsWith('-')) await nativePreview([action, ...args]);
+    else if (action === 'preview.setup' || action === 'preview.restore')
+      process.stdout.write(configurePreview(action, args));
     else process.stdout.write(await cli(action, args));
   } catch (e) {
     console.error('TexLab: ' + e.message);

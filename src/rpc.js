@@ -35,7 +35,7 @@ class Session {
   docs = new Map();
   sequence = 0;
   messages = [];
-  builds = new Set();
+  builds = new Map();
   constructor(config, cwd, proxy = false) {
     this.config = config;
     this.proxy = proxy;
@@ -98,7 +98,7 @@ class Session {
       if (this.messages.length > 18) this.messages.shift();
     }
     if (method === '$/progress') {
-      if (params.value.kind === 'begin' && params.value.title === 'Building') this.builds.add(params.token);
+      if (params.value.kind === 'begin' && params.value.title === 'Building') this.builds.set(params.token, params.value.message);
       if (params.value.kind === 'end') this.builds.delete(params.token);
     }
     if (this.proxy) {

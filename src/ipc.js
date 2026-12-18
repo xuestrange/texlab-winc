@@ -36,6 +36,11 @@ async function serve(session) {
         const req = JSON.parse(buf);
         if (req.secret !== secret) return socket.destroy();
         const doc = Array.from(session.docs).find(([key]) => digest(key) === req.doc)?.[1];
+        if (req.action === 'preview.busy') {
+          const busy = session.activeBuild || session.builds.size;
+          const root = Array.from(session.builds.values()).some(uri => uri && digest(canonical(uri)) === req.doc);
+          return reply((doc && busy) || root ? { result: true } : { skip: true });
+        }
         const cancel = req.action === 'latex.build.cancel';
         if (!doc || (cancel ? !session.activeBuild && !session.builds.size :
           !session.proxy || digest(doc.text) !== req.text ||
@@ -73,7 +78,7 @@ function exchange(path, request) {
     socket.setTimeout(1200, () => socket.destroy(Error('Session unavailable')));
     socket.on('connect', () => {
       sent = true;
-      socket.setTimeout(0);
+      socket.setTimeout(request.action === 'preview.busy' ? 1000 : 0);
       socket.write(JSON.stringify(request) + '\n');
     });
     socket.on('data', data => { body += data; });

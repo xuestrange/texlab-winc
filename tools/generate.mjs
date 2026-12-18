@@ -148,7 +148,7 @@ const languageServers = languages.flatMap(language => [
 const actions = {
   'latex.build': ['build', '编译文件'],
   'latex.build.cancel': ['cancel-build', '取消编译'],
-  'latex.forwardSearch': ['forward-search', '正向搜索'],
+  'latex.forwardSearch': ['forward-search', '正向搜索（外部阅读器）'],
   'latex.cleanAuxiliary': ['clean-auxiliary', '清理辅助文件（latexmk）'],
   'latex.cleanArtifacts': ['clean-artifacts', '清理全部编译产物（latexmk）'],
   'latex.changeEnvironment': ['change-environment', '更改环境名'],
@@ -171,10 +171,28 @@ const commands = upstream.commands.map(({ command, title }) => {
   };
 });
 assert.equal(commands.length, 8);
+const nativePreview = 'showPreviewSplit';
+const nativeTitle = localized('button.preview', 'TexLab · Split PDF preview', 'TexLab · 分栏预览 PDF');
+const previewOptions = [
+  { key: 'daylight', type: 'boolean', default: true, remember: true, flag: '--light', offFlag: '--theme',
+    title: localized('preview.day', 'Always use light mode throughout Winc', '始终使用白天模式（整个 Winc）') },
+  { key: 'xelatex', type: 'boolean', default: false, remember: true, flag: '--xelatex', offFlag: '--keep',
+    title: localized('preview.xe', 'Replace build recipe with XeLaTeX + SyncTeX in build/', '将编译设置替换为 XeLaTeX + SyncTeX，输出至 build/') },
+];
+const setup = [
+  { id: 'setup-preview', args: [script, 'preview.setup', '${input:daylight}', '${input:xelatex}'],
+    title: localized('preview.setup', 'TexLab · Configure split PDF preview', 'TexLab · 配置分栏预览'),
+    confirm: localized('preview.confirm', 'Back up Winc settings, enable the global PDF adapter, use the plugin language servers and disable external viewing? This updates config.json.',
+      '备份并更新 Winc 的 config.json，启用全局分栏预览适配器和插件语言服务，关闭外部阅读器？') },
+  { id: 'restore-preview', args: [script, 'preview.restore'],
+    title: localized('preview.restore', 'TexLab · Restore pre-preview settings', 'TexLab · 恢复分栏配置前的设置'),
+    confirm: localized('preview.undo', 'Restore the settings managed by preview setup from the first backup?', '从首次备份恢复分栏配置命令管理的设置？') },
+].map(entry => ({ ...entry, command: 'node', in: 'background', shell: false, output: 'notify',
+  when: { remote: false, platforms: ['macos', 'linux'] } }));
 const manifest = {
   $schema: 'https://winc.si/schema/plugin.schema.json',
   manifestVersion: 1, type: 'declarative', license: 'GPL-3.0-only',
-  id, name: 'TexLab', version: '0.1.0', winc: '>=0.3.798',
+  id, name: 'TexLab', version: '0.2.0', winc: '>=0.3.798',
   description: localized('plugin.description',
     'LaTeX and BibTeX language support, builds and SyncTeX powered by TexLab.',
     '通过 TexLab 提供 LaTeX 与 BibTeX 语言支持、编译和 SyncTeX 正向搜索。'),
@@ -185,17 +203,23 @@ const manifest = {
   contributes: {
     languages: [{ id: 'bibtex', name: 'BibTeX', extensions: ['bib'], grammar: 'languages/bibtex.syntax' }],
     settings, languageServers,
-    inputs: [{
+    inputs: [...previewOptions, {
       key: 'newName', title: localized('input.newName', 'Change Environment', '更改环境名'),
       placeholder: localized('input.nameHint', 'New name', '输入新的环境名'),
       type: 'text', required: true, remember: false, pattern: '[^{}\\\\\\r\\n]+',
     }],
-    commands,
+    commands: [...commands, ...setup],
     keybindings: upstream.keybindings.map(({ command, key }) => ({
-      key, command: commandId(command), language: command === 'latex.build' ? languages : 'latex',
+      key, command: command === 'latex.build' ? commandId(command) : nativePreview, language: command === 'latex.build' ? languages : 'latex',
     })),
-    menus: [{ command: commandId('latex.forwardSearch'), where: ['editor'], when: { languages: ['latex'] } }],
+    menus: [
+      { command: nativePreview, title: nativeTitle, icon: 'winc:preview', where: ['editor', 'selection'], when: { languages: ['latex'] } },
+      { command: commandId('latex.build'), where: ['editor'], when: { languages } },
+      { command: id + '.setup-preview', where: ['editor'], when: { languages: ['latex'], remote: false, platforms: ['macos', 'linux'] } },
+    ],
     buttons: [{
+      command: nativePreview, where: 'toolbar', icon: 'winc:preview', title: nativeTitle, when: { languages: ['latex'] },
+    }, {
       command: commandId('latex.build.cancel'), where: 'statusBar', icon: 'winc:stop',
       title: localized('button.cancel', 'TexLab · Cancel build', 'TexLab · 取消编译'), when: { languages },
     }],

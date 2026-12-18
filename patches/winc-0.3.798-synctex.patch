@@ -1,0 +1,596 @@
+diff --git a/crates/winc-app/src/app/input/context_menu.rs b/crates/winc-app/src/app/input/context_menu.rs
+index 87f5a58..9c1fa4d 100644
+--- a/crates/winc-app/src/app/input/context_menu.rs
++++ b/crates/winc-app/src/app/input/context_menu.rs
+@@ -299,6 +299,9 @@ pub enum MenuCommand {
+     LspActionGroup(usize),
+     /// 为符号输入新名称。
+     LspRename,
++    /// 分栏模式下的 SyncTeX 正向和反向定位。
++    LatexForward,
++    LatexInverse,
+     /// LaTeX 编译的错误列表：询问要不要运行项目中没有运行的 `latexmkrc`。
+     LatexRunRc,
+     /// 选中第几个运行配置。
+@@ -983,6 +986,12 @@ impl MenuCommand {
+     /// 两步组合键无法写入系统菜单，因此不返回。同一个键在这里先给了别的命令时也不返回：
+     /// 搜索面板里 `⌥⌘C` 是「区分大小写」开关，写在「复制路径」旁边时按下它不会生效。
+     pub fn shortcut(self, context: Context) -> Option<Stroke> {
++        if matches!(self, Self::LatexForward | Self::LatexInverse) {
++            return Some(Stroke {
++                key: keymap::KeyCode::Char(if self == Self::LatexForward { 'f' } else { 'b' }),
++                mods: keymap::Mods::CTRL | keymap::Mods::ALT,
++            });
++        }
+         // 右键菜单中的「新建文件…」是在点中的目录里新建，与 `⌘N` 新建未命名文档不同，
+         // 因此不显示快捷键。
+         if self == MenuCommand::NewFile {
+diff --git a/crates/winc-app/src/app/input/context_menu/command_label.rs b/crates/winc-app/src/app/input/context_menu/command_label.rs
+index 124bacd..25e9a7d 100644
+--- a/crates/winc-app/src/app/input/context_menu/command_label.rs
++++ b/crates/winc-app/src/app/input/context_menu/command_label.rs
+@@ -115,6 +115,8 @@ pub(super) fn command_label(command: MenuCommand) -> &'static str {
+         MenuCommand::LspCodeActions => t!("cmd-lsp-code-actions"),
+         MenuCommand::LspRename => t!("cmd-lsp-rename"),
+         MenuCommand::LatexRunRc => t!("latex-rc-run"),
++        MenuCommand::LatexForward => t!("latex-sync-forward"),
++        MenuCommand::LatexInverse => t!("latex-sync-inverse"),
+         MenuCommand::ClearRecent => t!("menu-clear-recent"),
+         MenuCommand::ImportKeymapFile => t!("settings-keys-import-file"),
+         MenuCommand::RemoveRecentFolder(_)
+diff --git a/crates/winc-app/src/app/input/context_menu/present.rs b/crates/winc-app/src/app/input/context_menu/present.rs
+index 2244ef5..e91e08c 100644
+--- a/crates/winc-app/src/app/input/context_menu/present.rs
++++ b/crates/winc-app/src/app/input/context_menu/present.rs
+@@ -178,6 +178,11 @@ impl App {
+             MenuTarget::Terminal(id, block)
+         } else if self.picture_context_target(x, y) {
+             MenuTarget::Picture
++        } else if self.preview.pdf.area.contains(x, y)
++            && self.latex_split()
++            && let Some((id, _, serial)) = self.latex_pdf()
++        {
++            MenuTarget::LatexPdf(id, serial, self.latex_source_position(x, y))
+         } else if self.markdown_context_target(x, y) {
+             MenuTarget::Markdown(MarkdownMenuLink::at(self, x, y))
+         } else if self.combined_active() && self.layout.editor.contains(x, y) {
+@@ -449,6 +454,7 @@ impl App {
+                 menu
+             }
+             MenuTarget::Picture => vec![MenuEntry::Item(MenuCommand::CopyImage, true)],
++            MenuTarget::LatexPdf(..) => vec![MenuEntry::Item(MenuCommand::LatexInverse, true)],
+             MenuTarget::Editor(id) => 'editor: {
+                 let Some(doc) = self.editor.document(*id) else {
+                     return;
+@@ -481,6 +487,9 @@ impl App {
+                     in_repo,
+                     navigation,
+                 );
++                if active && self.latex_split() {
++                    menu.insert(0, MenuEntry::Item(MenuCommand::LatexForward, true));
++                }
+                 // 光标在链接上时第一项是「打开链接」。
+                 if self.link_at_caret().is_some() {
+                     menu.insert(0, MenuEntry::Item(MenuCommand::OpenLink, true));
+diff --git a/crates/winc-app/src/app/input/context_menu/run.rs b/crates/winc-app/src/app/input/context_menu/run.rs
+index 6f21536..a2dabb8 100644
+--- a/crates/winc-app/src/app/input/context_menu/run.rs
++++ b/crates/winc-app/src/app/input/context_menu/run.rs
+@@ -141,6 +141,16 @@ impl App {
+                 }
+             }
+             MenuTarget::Editor(id) => self.run_editor_command(command, id),
++            MenuTarget::LatexPdf(id, serial, source) => {
++                if command == MenuCommand::LatexInverse
++                    && self.latex_split()
++                    && self
++                        .latex_pdf()
++                        .is_some_and(|(d, _, s)| (d, s) == (id, serial))
++                {
++                    self.latex_inverse(source);
++                }
++            }
+             MenuTarget::Picture => {
+                 if command == MenuCommand::CopyImage {
+                     self.copy_shown_picture();
+@@ -987,6 +997,7 @@ impl App {
+             MenuCommand::CompareWithBranch => self.git_compare_active_with_branch(),
+             MenuCommand::CompareWithPrevious => self.git_compare_active_with_previous(),
+             MenuCommand::GoToDefinition => self.go_to_definition(),
++            MenuCommand::LatexForward if self.latex_split() => self.latex_forward(),
+             MenuCommand::LspNavigate(kind) => self.go_to_lsp_symbol(kind),
+             MenuCommand::OpenLink => self.open_caret_link(),
+             MenuCommand::FindReferences => self.find_references(),
+diff --git a/crates/winc-app/src/app/input/context_menu/target.rs b/crates/winc-app/src/app/input/context_menu/target.rs
+index a05a765..4250acb 100644
+--- a/crates/winc-app/src/app/input/context_menu/target.rs
++++ b/crates/winc-app/src/app/input/context_menu/target.rs
+@@ -173,6 +173,8 @@ pub enum MenuTarget {
+     SearchHistory(bool),
+     /// LaTeX 预览右上角的错误数弹出的错误列表。
+     LatexProblems,
++    /// 记录右键按下时的文档、PDF 版本和对应的源码位置，选择菜单时鼠标已移开。
++    LatexPdf(DocumentId, u64, Option<(PathBuf, usize)>),
+     /// 状态栏中的语言服务器菜单。
+     Lsp(DocumentId),
+     /// 按文件分组的语言服务器问题列表。
+diff --git a/crates/winc-app/src/app/input/keyboard.rs b/crates/winc-app/src/app/input/keyboard.rs
+index b1b5f1b..b830a01 100644
+--- a/crates/winc-app/src/app/input/keyboard.rs
++++ b/crates/winc-app/src/app/input/keyboard.rs
+@@ -207,6 +207,7 @@ impl App {
+         if self.vim.is_some()
+             && !self.lsp_renaming()
+             && self.pending_chord.is_none()
++            && !stroke.is_some_and(|key| self.latex_sync_key(key).is_some())
+             && !self.alt_shortcut(event, &base)
+             && (self.vim_key_event(event) || self.vim_list_key(&event.logical_key, &base))
+         {
+@@ -359,7 +360,7 @@ impl App {
+
+     /// 应用是否在当前的上下文中绑定了按键 `stroke`，含两步组合键的第一步。
+     pub(in crate::app) fn binds(&self, stroke: Stroke) -> bool {
+-        if self.plugin_key(stroke, None).is_some() {
++        if self.latex_sync_key(stroke).is_some() || self.plugin_key(stroke, None).is_some() {
+             return true;
+         }
+         let lookup = self.lookup_shortcut(stroke, None);
+@@ -410,11 +411,30 @@ impl App {
+         }
+     }
+
++    /// 仅在 LaTeX 分栏中接管定位键。纯源码模式仍可用插件配置的外部 PDF 阅读器。
++    fn latex_sync_key(&self, stroke: Stroke) -> Option<super::context_menu::MenuCommand> {
++        use super::context_menu::MenuCommand::{LatexForward, LatexInverse};
++        if self.focus != Focus::Editor || self.pending_chord.is_some() || self.lsp_renaming() {
++            return None;
++        }
++        [LatexForward, LatexInverse]
++            .into_iter()
++            .find(|cmd| cmd.shortcut(Context::Editor) == Some(stroke) && self.latex_split())
++    }
++
+     /// 是否已作为快捷键处理按键 `stroke`。
+     ///
+     /// 是快捷键则执行并返回 `true`；是两步组合键的第一步则等待第二步，同样返回 `true`。
+     /// 不是快捷键时返回 `false`，按键交给焦点所在的部件。
+     pub(in crate::app) fn on_shortcut(&mut self, stroke: Stroke) -> bool {
++        if let Some(command) = self.latex_sync_key(stroke) {
++            if command == super::context_menu::MenuCommand::LatexForward {
++                self.latex_forward();
++            } else {
++                self.latex_inverse_at_pointer();
++            }
++            return true;
++        }
+         let table = keymap::current();
+
+         // 程序开始运行或输入策略改变后，旧的组合键等待不能继续截获程序输入。
+diff --git a/crates/winc-app/src/app/plugins/background.rs b/crates/winc-app/src/app/plugins/background.rs
+index 9adb55e..7ebcd39 100644
+--- a/crates/winc-app/src/app/plugins/background.rs
++++ b/crates/winc-app/src/app/plugins/background.rs
+@@ -52,6 +52,8 @@ pub(in crate::app) struct Edit {
+ }
+
+ pub(in crate::app) struct BackgroundCommand {
++    /// 当次命令的目标文档，完成时用户可能已切换标签。
++    pub(in crate::app) document: Option<DocumentId>,
+     pub(in crate::app) input: Vec<u8>,
+     pub(in crate::app) destination: Destination,
+     /// 本次运行用到的机密值，失败通知与诊断中出现时遮盖。
+@@ -120,6 +122,7 @@ enum Effect {
+
+ /// 一次后台插件命令的输出、诊断和后续操作。
+ pub(crate) struct PluginCommandFinished {
++    document: Option<DocumentId>,
+     title: String,
+     /// 本窗口内的运行编号。
+     run: u64,
+@@ -321,6 +324,7 @@ impl BackgroundCommand {
+             Effect::None
+         };
+         PluginCommandFinished {
++            document: self.document,
+             title,
+             run: self.started.run,
+             plugin: self.started.plugin,
+@@ -419,6 +423,11 @@ impl App {
+             self.apply_plugin_command_effect(done.effect);
+         }
+         if let Some(command) = installed {
++            if command == "xuestrange.texlab.build"
++                && let Some(id) = done.document
++            {
++                self.preview.latex.refresh_after_build(id);
++            }
+             self.plugin_command_installed(&command, None);
+         }
+         #[cfg(test)]
+diff --git a/crates/winc-app/src/app/preview/latex.rs b/crates/winc-app/src/app/preview/latex.rs
+index bff93ae..955e1ee 100644
+--- a/crates/winc-app/src/app/preview/latex.rs
++++ b/crates/winc-app/src/app/preview/latex.rs
+@@ -80,6 +80,15 @@ impl Default for LatexBuilds {
+ }
+
+ impl LatexBuilds {
++    /// 外部构建完成后，下一帧刷新该文档的预览缓存。保存已触发编译时不重复启动。
++    pub(in crate::app) fn refresh_after_build(&mut self, id: DocumentId) {
++        if let Some(build) = self.builds.get_mut(&id)
++            && build.running.is_none()
++        {
++            build.stale = true;
++        }
++    }
++
+     /// 取消文档 `id` 的编译并丢掉结果。
+     pub(crate) fn forget(&mut self, id: DocumentId) {
+         if let Some(build) = self.builds.remove(&id)
+@@ -659,6 +668,41 @@ impl App {
+         lines
+     }
+
++    pub(in crate::app) fn latex_split(&self) -> bool {
++        self.editor.active().is_some_and(|doc| {
++            doc.preview_kind() == Some(PreviewKind::Latex)
++                && doc.preview_mode() == PreviewMode::Split
++        })
++    }
++
++    /// 手动定位优先于自动跟随，直到左侧重新滚动或预览重新编译。
++    fn remember_latex_alignment(&mut self) {
++        if let Some((id, _, serial)) = self.latex_pdf()
++            && let Some(doc) = self.editor.active()
++        {
++            self.preview.latex.synced = Some((id, serial, doc.scroll_line.to_bits()));
++        }
++    }
++
++    pub(in crate::app) fn latex_forward(&mut self) {
++        let position = || {
++            let doc = self.editor.active()?;
++            let line = doc.text().line_of(doc.selection.head) + 1;
++            let map = self.preview.latex.builds.get(&doc.id)?.synctex.as_ref()?;
++            map.forward(doc.path.as_deref()?, line)
++        };
++        let point = position();
++        self.settle_glide_of(crate::app::ScrollTarget::Pdf);
++        if let Some((page, h, v)) = point
++            && self.preview.pdf.reveal_synctex(page, h, v).is_some()
++        {
++            self.remember_latex_alignment();
++            self.request_redraw();
++        } else {
++            self.flash(t!("latex-sync-missing"));
++        }
++    }
++
+     /// 分栏时让 PDF 对齐左侧顶端那一行；每次绘制前调用。
+     pub(crate) fn sync_latex_pdf(&mut self) {
+         let Some((id, _, serial)) = self.latex_pdf() else {
+@@ -674,6 +718,7 @@ impl App {
+         if self.preview.latex.synced == Some(key) {
+             return;
+         }
++        self.preview.pdf.sync_point = None;
+         let Some(synctex) = (self.preview.latex.builds.get(&id)).and_then(|b| b.synctex.clone())
+         else {
+             return;
+@@ -701,30 +746,41 @@ impl App {
+         }
+     }
+
+-    /// 跳到 PDF 上 (`x`, `y`) 处对应的源码行，返回是否找到。
+-    pub(in crate::app) fn latex_source_at(&mut self, x: f32, y: f32) -> bool {
+-        let Some((id, _, _)) = self.latex_pdf() else {
+-            return false;
+-        };
+-        let Some(synctex) = (self.preview.latex.builds.get(&id)).and_then(|b| b.synctex.clone())
+-        else {
+-            return false;
+-        };
+-        let Some((page, fx, fy)) = self.preview.pdf.page_at(x, y) else {
+-            return false;
+-        };
+-        let Some(Ok(pages)) = self.preview.pdf.pages.clone() else {
+-            return false;
+-        };
+-        let Some(size) = pages.get(page) else {
+-            return false;
+-        };
+-        let (h, v) = (fx * size.width as f32, fy * size.height as f32);
+-        let Some((file, line)) = synctex.inverse(page, h, v) else {
+-            return false;
++    /// 取 PDF 上 (`x`, `y`) 对应的文件和行，右键菜单在按下时就记录目标。
++    pub(in crate::app) fn latex_source_position(&self, x: f32, y: f32) -> Option<(PathBuf, usize)> {
++        let (id, _, _) = self.latex_pdf()?;
++        let synctex = self.preview.latex.builds.get(&id)?.synctex.as_ref()?;
++        let pdf = &self.preview.pdf;
++        if !pdf.area.contains(x, y) || pdf.strip.contains(x, y) {
++            return None;
++        }
++        let (page, fx, fy) = pdf.page_at(x, y)?;
++        let size = pdf.pages.as_ref()?.as_ref().ok()?.get(page)?;
++        synctex.inverse(page, fx * size.width as f32, fy * size.height as f32)
++    }
++
++    pub(in crate::app) fn latex_inverse_at_pointer(&mut self) {
++        self.settle_glide_of(crate::app::ScrollTarget::Pdf);
++        let source = self
++            .preview
++            .pdf
++            .inverse_point(self.pointer.mouse)
++            .and_then(|(x, y)| self.latex_source_position(x, y));
++        self.latex_inverse(source);
++    }
++
++    pub(in crate::app) fn latex_source_at(&mut self, x: f32, y: f32) {
++        self.latex_inverse(self.latex_source_position(x, y));
++    }
++
++    pub(in crate::app) fn latex_inverse(&mut self, source: Option<(PathBuf, usize)>) {
++        let Some((file, line)) = source else {
++            self.flash(t!("latex-sync-missing"));
++            return;
+         };
++        self.preview.pdf.sync_point = None;
+         self.show_source_line(&file, line);
+-        true
++        self.remember_latex_alignment();
+     }
+
+     /// 在源码中显示文件 `file` 的第 `line` 行（从 1 起）。
+@@ -869,3 +925,102 @@ fn problem_place(problem: &Problem) -> String {
+         (None, None) => String::new(),
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::app::Focus;
++    use crate::app::input::context_menu::MenuCommand;
++    use crate::keymap::{Context, parse_spec};
++    use cpui_render::Rect;
++    use winc_preview::pdf::PageSize;
++
++    /// 模拟第二页上两行的 SyncTeX 记录，不依赖外部 TeX 工具或窗口。
++    #[test]
++    fn synctex_split_shortcuts_and_context_menus() {
++        let dir = tempfile::tempdir().unwrap();
++        let path = dir.path().join("main.tex");
++        std::fs::write(&path, "one\ntwo\nthree\nfour\nfive\n").unwrap();
++        let mut editor = winc_editor::Editor::default();
++        editor.open(&path);
++        let mut app = App::for_test(editor, winc_config::Config::default());
++        app.set_focus(Focus::Editor);
++        let doc = app.editor.active_mut().unwrap();
++        let id = doc.id;
++        let root = doc.path.as_deref().unwrap().parent().unwrap().to_owned();
++        assert!(doc.set_preview_mode(PreviewMode::Split));
++        let pos = doc.text().line_col_to_pos(3, 0);
++        doc.selection = winc_core::Selection::point(pos);
++        let map = Synctex::parse(
++            "Input:1:main.tex\nUnit:65781.76\n{1\nx1,2:210,200\n{2\nx1,4:360,410\nx1,5:360,470\n",
++            &root,
++        );
++        app.preview.latex.builds.insert(
++            id,
++            Build {
++                pdf: Some((root.join("main.pdf"), 1)),
++                synctex: Some(Arc::new(map)),
++                ..Build::default()
++            },
++        );
++        let pdf = &mut app.preview.pdf;
++        pdf.area = Rect::new(500.0, 100.0, 720.0, 320.0);
++        pdf.strip = Rect::new(500.0, 100.0, 120.0, 320.0);
++        pdf.zoom = 1.5;
++        let size = PageSize {
++            width: 612.0,
++            height: 792.0,
++        };
++        pdf.pages = Some(Ok(Arc::from([size, size])));
++        let forward = parse_spec("ctrl+alt+f").unwrap().0;
++        let inverse = parse_spec("ctrl+alt+b").unwrap().0;
++        assert_eq!(
++            MenuCommand::LatexForward.shortcut(Context::Editor),
++            Some(forward)
++        );
++        assert_eq!(
++            MenuCommand::LatexInverse.shortcut(Context::Editor),
++            Some(inverse)
++        );
++        assert!(app.on_shortcut(forward));
++        app.sync_latex_pdf();
++        // 左侧顶端在第一页，手动定位应留在第二页。偏移包含缩略图宽度和横向滚动。
++        assert_eq!(app.preview.pdf.sync_point.unwrap().0, 1);
++        assert!(app.preview.pdf.scroll_x > 0.0);
++        assert_eq!(app.latex_source_position(920.0, 260.0).unwrap().1, 4);
++        assert!(app.latex_source_position(530.0, 260.0).is_none());
++        let line = |app: &App| {
++            let doc = app.editor.active().unwrap();
++            doc.text().line_of(doc.selection.head) + 1
++        };
++        app.pointer.mouse = (920.0, 340.0);
++        assert!(app.on_shortcut(inverse));
++        assert_eq!(line(&app), 5);
++        app.pointer.mouse = (100.0, 260.0);
++        assert!(app.on_shortcut(inverse));
++        assert_eq!(line(&app), 4);
++        app.context_click(920.0, 340.0);
++        app.pointer.mouse = (920.0, 260.0);
++        app.run_menu_command(MenuCommand::LatexInverse);
++        assert_eq!(line(&app), 5);
++        app.open_context_menu(MenuTarget::Editor(id), (100.0, 260.0));
++        app.run_menu_command(MenuCommand::LatexForward);
++        assert_eq!(app.latex_source_position(920.0, 260.0).unwrap().1, 5);
++    }
++
++    #[test]
++    fn synctex_build_refresh_targets_only_idle_previews() {
++        let mut latex = LatexBuilds::default();
++        let id = DocumentId(1);
++        latex.refresh_after_build(id);
++        assert!(latex.builds.is_empty());
++        latex.builds.entry(id).or_default().running = Some((1, Cancel::default()));
++        latex.refresh_after_build(id);
++        assert!(!latex.builds[&id].stale);
++        latex.builds.get_mut(&id).unwrap().running = None;
++        latex.builds.entry(DocumentId(2)).or_default();
++        latex.refresh_after_build(id);
++        assert!(latex.builds[&id].stale);
++        assert!(!latex.builds[&DocumentId(2)].stale);
++    }
++}
+diff --git a/crates/winc-app/src/app/preview/pdf.rs b/crates/winc-app/src/app/preview/pdf.rs
+index d096598..9bae615 100644
+--- a/crates/winc-app/src/app/preview/pdf.rs
++++ b/crates/winc-app/src/app/preview/pdf.rs
+@@ -225,6 +225,8 @@ pub(crate) struct PdfPreview {
+     pub area: Rect,
+     /// 上一帧显示的（当前页，总页数），当前页从 0 起；不显示时为 `None`。
+     pub page: Option<(usize, usize)>,
++    /// 手动正向定位的页号和页内相对坐标，缩放时仍标在同一处。
++    pub(crate) sync_point: Option<(usize, f32, f32)>,
+     /// 预览的文档及其版本号（`revision`）；文档或版本改变时重新打开。
+     doc: Option<(DocumentId, u64)>,
+     /// 预览的文档的路径；没有文档时为 `None`。
+@@ -312,6 +314,7 @@ impl Default for PdfPreview {
+             scroll: 0.0,
+             area: Rect::default(),
+             page: None,
++            sync_point: None,
+             height: 0.0,
+             zoom: 1.0,
+             scroll_x: 0.0,
+@@ -386,6 +389,7 @@ impl PdfPreview {
+         }
+         self.restore = None;
+         self.doc = None;
++        self.sync_point = None;
+         self.requests = None;
+         self.workers.retain(|worker| !worker.is_finished());
+         self.generation += 1;
+@@ -439,6 +443,45 @@ impl PdfPreview {
+         Some((page, (cx - rect.x) / rect.w, (cy - rect.y) / rect.h))
+     }
+
++    /// 将 SyncTeX 的坐标（bp）滚到正文中央。缩放或有缩略图栏时仍按正文的大小计算。
++    pub(super) fn reveal_synctex(&mut self, page: usize, h: f32, v: f32) -> Option<()> {
++        let body = self.body();
++        let pages = self.pages.as_ref()?.as_ref().ok()?;
++        let size = pages.get(page)?;
++        if body.w <= 0.0 || body.h <= 0.0 || size.width <= 0.0 || size.height <= 0.0 {
++            return None;
++        }
++        let x = (h / size.width as f32).clamp(0.0, 1.0);
++        let y = (v / size.height as f32).clamp(0.0, 1.0);
++        let (rects, width, height) = page_rects(pages, body.w, self.zoom);
++        self.zoom_motion = None;
++        self.restore = None;
++        self.hold(&rects, page, (x, y), (body.w / 2.0, body.h / 2.0));
++        self.scroll_x = self.scroll_x.clamp(0.0, (width - body.w).max(0.0));
++        self.scroll = self.scroll.clamp(0.0, (height - body.h).max(0.0));
++        self.sync_point = Some((page, x, y));
++        Some(())
++    }
++
++    /// 键盘回源时优先用指针所在页。指针在正文外或页间空白时取视口中央最近的纸面。
++    pub(super) fn inverse_point(&self, (x, y): (f32, f32)) -> Option<(f32, f32)> {
++        let body = self.body();
++        if body.contains(x, y) && self.page_at(x, y).is_some() {
++            return Some((x, y));
++        }
++        let cx = self.scroll_x + body.w / 2.0;
++        let cy = self.scroll + body.h / 2.0;
++        let rects = self.current_rects()?;
++        let distance = |r: &Rect| (cy - cy.clamp(r.y, r.bottom())).abs();
++        let r = rects
++            .iter()
++            .min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
++        Some((
++            body.x - self.scroll_x + cx.clamp(r.x, (r.right() - 0.5).max(r.x)),
++            body.y - self.scroll + cy.clamp(r.y, (r.bottom() - 0.5).max(r.y)),
++        ))
++    }
++
+     /// 最大滚动位置（逻辑像素）。
+     pub(crate) fn max_scroll(&self) -> f32 {
+         (self.height - self.area.h).max(0.0)
+diff --git a/crates/winc-app/src/app/terminal/run/plugin.rs b/crates/winc-app/src/app/terminal/run/plugin.rs
+index 6eed44e..bcd5631 100644
+--- a/crates/winc-app/src/app/terminal/run/plugin.rs
++++ b/crates/winc-app/src/app/terminal/run/plugin.rs
+@@ -286,6 +286,7 @@ impl App {
+         }
+         let background = (!terminal).then(|| -> Result<_, &'static str> {
+             Ok(BackgroundCommand {
++                document: at.io_document.map(|doc| doc.id),
+                 input: command_input(command.command.stdin, at.io_document)?,
+                 destination: Destination::from_command(
+                     &command.command.output,
+diff --git a/crates/winc-app/src/view/preview/pdf.rs b/crates/winc-app/src/view/preview/pdf.rs
+index ebf4f04..1f8a142 100644
+--- a/crates/winc-app/src/view/preview/pdf.rs
++++ b/crates/winc-app/src/view/preview/pdf.rs
+@@ -124,6 +124,16 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
+                 }
+             }
+         }
++        if let Some((index, x, y)) = app.preview.pdf.sync_point
++            && index == i
++        {
++            let clip = page.intersect(body);
++            let baseline = page.y + page.h * y;
++            let band = Rect::new(page.x, baseline - 12.0, page.w, 16.0);
++            let mark = Rect::new(page.x + page.w * x - 3.0, baseline - 3.0, 6.0, 6.0);
++            frame.rect_clipped(band, 0.0, app.palette.accent.alpha(0.16), clip);
++            frame.rect_clipped(mark, 3.0, app.palette.accent, clip);
++        }
+     }
+     wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+     let wanted: Vec<(usize, u32, u32)> = wanted.into_iter().map(|(_, page)| page).collect();
+diff --git a/crates/winc-i18n/locales/en-US/preview.ftl b/crates/winc-i18n/locales/en-US/preview.ftl
+index 078c083..8157f67 100644
+--- a/crates/winc-i18n/locales/en-US/preview.ftl
++++ b/crates/winc-i18n/locales/en-US/preview.ftl
+@@ -142,6 +142,9 @@ preview-pdf-not-regular-file = Not a regular file
+ preview-pdf-render-failed = The page couldn’t be rendered
+ preview-pdf-render-failed-code = The page couldn’t be rendered (error { $code })
+ latex-compiling = Compiling…
++latex-sync-forward = Show Source Line in PDF
++latex-sync-inverse = Go to LaTeX Source
++latex-sync-missing = No matching SyncTeX location. Save the source and check the preview build.
+ latex-progress-download = Compiling · downloading { $name }
+ latex-progress-pass = Compiling · pass { $pass }
+ latex-progress-page = Compiling · page { $page }
+diff --git a/crates/winc-i18n/locales/zh-CN/preview.ftl b/crates/winc-i18n/locales/zh-CN/preview.ftl
+index b0bbbdd..28769cf 100644
+--- a/crates/winc-i18n/locales/zh-CN/preview.ftl
++++ b/crates/winc-i18n/locales/zh-CN/preview.ftl
+@@ -142,6 +142,9 @@ preview-pdf-not-regular-file = 不是普通文件
+ preview-pdf-render-failed = 无法渲染此页
+ preview-pdf-render-failed-code = 无法渲染此页（错误代码 { $code }）
+ latex-compiling = 正在编译…
++latex-sync-forward = 在 PDF 预览中定位当前行
++latex-sync-inverse = 跳转到 LaTeX 源码
++latex-sync-missing = 未找到对应的 SyncTeX 位置，请保存源码并检查预览编译结果。
+ latex-progress-download = 正在编译 · 下载宏包 { $name }
+ latex-progress-pass = 正在编译 · 第 { $pass } 遍
+ latex-progress-page = 正在编译 · 排到第 { $page } 页
+diff --git a/crates/winc-i18n/locales/zh-Hant/preview.ftl b/crates/winc-i18n/locales/zh-Hant/preview.ftl
+index b99017d..542e229 100644
+--- a/crates/winc-i18n/locales/zh-Hant/preview.ftl
++++ b/crates/winc-i18n/locales/zh-Hant/preview.ftl
+@@ -142,6 +142,9 @@ preview-pdf-not-regular-file = 不是普通檔案
+ preview-pdf-render-failed = 無法渲染此頁
+ preview-pdf-render-failed-code = 無法渲染此頁（錯誤程式碼 { $code }）
+ latex-compiling = 正在編譯…
++latex-sync-forward = 在 PDF 預覽中定位目前這一行
++latex-sync-inverse = 跳至 LaTeX 原始碼
++latex-sync-missing = 找不到對應的 SyncTeX 位置，請儲存原始碼並檢查預覽編譯結果。
+ latex-progress-download = 正在編譯 · 下載宏包 { $name }
+ latex-progress-pass = 正在編譯 · 第 { $pass } 遍
+ latex-progress-page = 正在編譯 · 排到第 { $page } 頁

@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "id": "xuestrange.texlab",
   "name": "TexLab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "winc": ">=0.3.798",
   "description": "%plugin.description%",
   "permissions": [
@@ -531,6 +531,24 @@
       }
     ],
     "inputs": [
+      {
+        "key": "daylight",
+        "type": "boolean",
+        "default": true,
+        "remember": true,
+        "flag": "--light",
+        "offFlag": "--theme",
+        "title": "%preview.day%"
+      },
+      {
+        "key": "xelatex",
+        "type": "boolean",
+        "default": false,
+        "remember": true,
+        "flag": "--xelatex",
+        "offFlag": "--keep",
+        "title": "%preview.xe%"
+      },
       {
         "key": "newName",
         "title": "%input.newName%",
@@ -1099,6 +1117,48 @@
             "bibtex"
           ]
         }
+      },
+      {
+        "id": "setup-preview",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "preview.setup",
+          "${input:daylight}",
+          "${input:xelatex}"
+        ],
+        "title": "%preview.setup%",
+        "confirm": "%preview.confirm%",
+        "command": "node",
+        "in": "background",
+        "shell": false,
+        "output": "notify",
+        "when": {
+          "remote": false,
+          "platforms": [
+            "macos",
+            "linux"
+          ]
+        }
+      },
+      {
+        "id": "restore-preview",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "preview.restore"
+        ],
+        "title": "%preview.restore%",
+        "confirm": "%preview.undo%",
+        "command": "node",
+        "in": "background",
+        "shell": false,
+        "output": "notify",
+        "when": {
+          "remote": false,
+          "platforms": [
+            "macos",
+            "linux"
+          ]
+        }
       }
     ],
     "keybindings": [
@@ -1112,24 +1172,66 @@
       },
       {
         "key": "ctrl+alt+f",
-        "command": "xuestrange.texlab.forward-search",
+        "command": "showPreviewSplit",
         "language": "latex"
       }
     ],
     "menus": [
       {
-        "command": "xuestrange.texlab.forward-search",
+        "command": "showPreviewSplit",
+        "title": "%button.preview%",
+        "icon": "winc:preview",
         "where": [
-          "editor"
+          "editor",
+          "selection"
         ],
         "when": {
           "languages": [
             "latex"
           ]
         }
+      },
+      {
+        "command": "xuestrange.texlab.build",
+        "where": [
+          "editor"
+        ],
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      },
+      {
+        "command": "xuestrange.texlab.setup-preview",
+        "where": [
+          "editor"
+        ],
+        "when": {
+          "languages": [
+            "latex"
+          ],
+          "remote": false,
+          "platforms": [
+            "macos",
+            "linux"
+          ]
+        }
       }
     ],
     "buttons": [
+      {
+        "command": "showPreviewSplit",
+        "where": "toolbar",
+        "icon": "winc:preview",
+        "title": "%button.preview%",
+        "when": {
+          "languages": [
+            "latex"
+          ]
+        }
+      },
       {
         "command": "xuestrange.texlab.cancel-build",
         "where": "statusBar",

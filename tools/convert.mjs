@@ -1,22 +1,15 @@
 // Convert VS Code's user settings to a Winc JSON fragment. No config writes.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { configuration } from '../plugins/texlab/lib/main.mjs';
+import { configuration, parseJsonc } from '../plugins/texlab/lib/main.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../plugins/texlab/plugin.json', import.meta.url)));
-function parseJsonc(source) {
-  // Consume strings as tokens so comments and commas in paths are preserved.
-  const plain = source.replace(/^\uFEFF/, '').replace(
-    /"(?:[^"\\]|\\.)*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
-    token => token.startsWith('"') ? token : ' ');
-  return JSON.parse(plain.replace(/"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])/g,
-    token => token === ',' ? '' : token));
-}
-
-export function convert(source) {
+export function convert(source, { external = false } = {}) {
   const input = parseJsonc(source);
   const values = {}, env = {};
   for (const field of manifest.contributes.settings) {
+    if (!external && (field.key.startsWith('texlab.forwardSearch.') ||
+        field.key === 'texlab.build.forwardSearchAfter')) continue;
     if (!Object.hasOwn(input, field.key)) continue;
     const value = input[field.key];
     if (value == null && field.placeholder) values[field.key] = '';
@@ -33,8 +26,9 @@ export function convert(source) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
-    if (!process.argv[2]) throw Error('Usage: node tools/convert.mjs path/to/settings.json');
-    const result = convert(readFileSync(process.argv[2], 'utf8'));
+    const args = process.argv.slice(2).filter(v => v !== '--external');
+    if (args.length !== 1) throw Error('Usage: node tools/convert.mjs [--external] path/to/settings.json');
+    const result = convert(readFileSync(args[0], 'utf8'), { external: process.argv.includes('--external') });
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
     console.error(error instanceof SyntaxError ? 'Cannot parse JSON with comments' : error.message);

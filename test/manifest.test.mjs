@@ -7,7 +7,8 @@ import { configuration } from '../plugins/texlab/lib/main.mjs';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const upstream = read('../tools/upstream.json');
 const plugin = read('../plugins/texlab/plugin.json');
-const { commands, settings, languageServers, keybindings, inputs, menus } = plugin.contributes;
+const { commands: allCommands, settings, languageServers, keybindings, inputs, menus } = plugin.contributes;
+const commands = allCommands.filter(c => c.args[1].startsWith('latex.'));
 const properties = Object.entries(upstream.properties);
 const variable = key => 'TX_' + key.replaceAll('.', '_');
 
@@ -90,10 +91,11 @@ test('the eight editor commands, input, menu and both shortcuts point to the int
       assert.ok(inputs.some(input => input.key === 'newName' && input.required));
     }
   }
-  assert.ok(menus.some(m => m.where.includes('editor') && m.command === ids.get('latex.forwardSearch')));
+  assert.ok(menus.some(m => m.where.includes('editor') && m.command === 'showPreviewSplit'));
   assert.equal(keybindings.length, 2);
   for (const source of upstream.keybindings) {
-    const binding = keybindings.find(b => b.command === ids.get(source.command));
+    const expected = source.command === 'latex.build' ? ids.get(source.command) : 'showPreviewSplit';
+    const binding = keybindings.find(b => b.command === expected);
     assert.equal(binding.key, source.key);
     assert.equal(binding.key, source.mac);
     assert.deepEqual(binding.language, source.command === 'latex.build' ? ['latex', 'bibtex'] : 'latex');
@@ -128,4 +130,29 @@ test('VS Code migration preserves explicit settings and omits unrelated or comme
     'texlab.diagnostics.ignoredPatterns': JSON.stringify(['a//b', 'c/*d', ',}', 'e"f']),
   } } } });
   assert.throws(() => convert('{"texlab.build.onSave":"yes"}'), /texlab.build.onSave/);
+});
+
+test('split preview is accessible from the toolbar, editor menu and shortcut, F5 still builds', () => {
+  const { buttons } = plugin.contributes;
+  assert.ok(buttons.some(b => b.command === 'showPreviewSplit' && b.where === 'toolbar'));
+  assert.ok(menus.some(b => b.command === 'showPreviewSplit' && b.where.includes('editor')));
+  assert.ok(keybindings.some(b => b.command === 'showPreviewSplit' && b.key === 'ctrl+alt+f'));
+  assert.ok(keybindings.some(b => b.command === plugin.id + '.build' && b.key === 'f5'));
+  for (const action of ['preview.setup', 'preview.restore']) {
+    const entry = allCommands.find(c => c.args[1] === action);
+    assert.ok(entry.confirm);
+    assert.equal(entry.when.remote, false);
+    assert.equal(entry.shell, false);
+    assert.ok(!entry.runOnSave);
+  }
+});
+
+test('migration uses the internal preview by default with an explicit opt-in for external programs', () => {
+  const viewer = { 'texlab.forwardSearch.executable': 'displayline', 'texlab.forwardSearch.args': ['%p'],
+    'texlab.build.forwardSearchAfter': true };
+  const source = JSON.stringify(viewer);
+  assert.deepEqual(convert(source).plugins.settings[plugin.id], {});
+  assert.deepEqual(convert(source, { external: true }).plugins.settings[plugin.id], {
+    ...viewer, 'texlab.forwardSearch.args': '["%p"]',
+  });
 });
