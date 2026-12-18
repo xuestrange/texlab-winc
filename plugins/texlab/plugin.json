@@ -1,0 +1,1147 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "license": "GPL-3.0-only",
+  "id": "xuestrange.texlab",
+  "name": "TexLab",
+  "version": "0.1.0",
+  "winc": ">=0.3.798",
+  "description": "%plugin.description%",
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "node"
+    }
+  ],
+  "requires": [
+    {
+      "program": "node",
+      "url": "https://nodejs.org/",
+      "message": "%require.node%"
+    }
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bibtex",
+        "name": "BibTeX",
+        "extensions": [
+          "bib"
+        ],
+        "grammar": "languages/bibtex.syntax"
+      }
+    ],
+    "settings": [
+      {
+        "key": "texlab.build.executable",
+        "title": "texlab.build.executable",
+        "type": "string",
+        "default": "latexmk",
+        "description": "%texlab.build.executable.description%"
+      },
+      {
+        "key": "texlab.build.args",
+        "title": "texlab.build.args",
+        "type": "string",
+        "default": "[\"-pdf\",\"-interaction=nonstopmode\",\"-synctex=1\",\"%f\"]",
+        "multiline": true,
+        "description": "%texlab.build.args.description%"
+      },
+      {
+        "key": "texlab.build.forwardSearchAfter",
+        "title": "texlab.build.forwardSearchAfter",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.build.forwardSearchAfter.description%"
+      },
+      {
+        "key": "texlab.build.onSave",
+        "title": "texlab.build.onSave",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.build.onSave.description%"
+      },
+      {
+        "key": "texlab.build.useFileList",
+        "title": "texlab.build.useFileList",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.build.useFileList.description%"
+      },
+      {
+        "key": "texlab.build.auxDirectory",
+        "title": "texlab.build.auxDirectory",
+        "type": "string",
+        "default": ".",
+        "description": "%texlab.build.auxDirectory.description%"
+      },
+      {
+        "key": "texlab.build.logDirectory",
+        "title": "texlab.build.logDirectory",
+        "type": "string",
+        "default": ".",
+        "description": "%texlab.build.logDirectory.description%"
+      },
+      {
+        "key": "texlab.build.pdfDirectory",
+        "title": "texlab.build.pdfDirectory",
+        "type": "string",
+        "default": ".",
+        "description": "%texlab.build.pdfDirectory.description%"
+      },
+      {
+        "key": "texlab.build.filename",
+        "title": "texlab.build.filename",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.build.filename.description%"
+      },
+      {
+        "key": "texlab.forwardSearch.executable",
+        "title": "texlab.forwardSearch.executable",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.forwardSearch.executable.description%"
+      },
+      {
+        "key": "texlab.forwardSearch.args",
+        "title": "texlab.forwardSearch.args",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.forwardSearch.args.description%"
+      },
+      {
+        "key": "texlab.chktex.onOpenAndSave",
+        "title": "texlab.chktex.onOpenAndSave",
+        "type": "boolean",
+        "default": true,
+        "description": "%texlab.chktex.onOpenAndSave.description%"
+      },
+      {
+        "key": "texlab.chktex.onEdit",
+        "title": "texlab.chktex.onEdit",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.chktex.onEdit.description%"
+      },
+      {
+        "key": "texlab.chktex.additionalArgs",
+        "title": "texlab.chktex.additionalArgs",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.chktex.additionalArgs.description%"
+      },
+      {
+        "key": "texlab.server.trace",
+        "title": "texlab.server.trace",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.server.trace.description%"
+      },
+      {
+        "key": "texlab.server.logFile",
+        "title": "texlab.server.logFile",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.server.logFile.description%"
+      },
+      {
+        "key": "texlab.server.path",
+        "title": "texlab.server.path",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.server.path.description%"
+      },
+      {
+        "key": "texlab.bibtexFormatter",
+        "title": "texlab.bibtexFormatter",
+        "type": "choice",
+        "default": "texlab",
+        "options": [
+          "none",
+          "texlab",
+          "latexindent",
+          "tex-fmt"
+        ],
+        "description": "%texlab.bibtexFormatter.description%"
+      },
+      {
+        "key": "texlab.formatterLineLength",
+        "title": "texlab.formatterLineLength",
+        "type": "number",
+        "default": 80,
+        "integer": true,
+        "min": 0,
+        "description": "%texlab.formatterLineLength.description%"
+      },
+      {
+        "key": "texlab.latexFormatter",
+        "title": "texlab.latexFormatter",
+        "type": "choice",
+        "default": "latexindent",
+        "options": [
+          "none",
+          "texlab",
+          "latexindent",
+          "tex-fmt"
+        ],
+        "description": "%texlab.latexFormatter.description%"
+      },
+      {
+        "key": "texlab.latexindent.local",
+        "title": "texlab.latexindent.local",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.latexindent.local.description%"
+      },
+      {
+        "key": "texlab.latexindent.modifyLineBreaks",
+        "title": "texlab.latexindent.modifyLineBreaks",
+        "type": "boolean",
+        "default": false,
+        "description": "%texlab.latexindent.modifyLineBreaks.description%"
+      },
+      {
+        "key": "texlab.latexindent.replacement",
+        "title": "texlab.latexindent.replacement",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "description": "%texlab.latexindent.replacement.description%"
+      },
+      {
+        "key": "texlab.diagnostics.allowedPatterns",
+        "title": "texlab.diagnostics.allowedPatterns",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.diagnostics.allowedPatterns.description%"
+      },
+      {
+        "key": "texlab.diagnostics.ignoredPatterns",
+        "title": "texlab.diagnostics.ignoredPatterns",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.diagnostics.ignoredPatterns.description%"
+      },
+      {
+        "key": "texlab.symbols.allowedPatterns",
+        "title": "texlab.symbols.allowedPatterns",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.symbols.allowedPatterns.description%"
+      },
+      {
+        "key": "texlab.symbols.ignoredPatterns",
+        "title": "texlab.symbols.ignoredPatterns",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.symbols.ignoredPatterns.description%"
+      },
+      {
+        "key": "texlab.symbols.customEnvironments",
+        "title": "texlab.symbols.customEnvironments",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.symbols.customEnvironments.description%"
+      },
+      {
+        "key": "texlab.hover.symbols",
+        "title": "texlab.hover.symbols",
+        "type": "choice",
+        "default": "image",
+        "options": [
+          "none",
+          "glyph",
+          "image"
+        ],
+        "description": "%texlab.hover.symbols.description%"
+      },
+      {
+        "key": "texlab.completion.matcher",
+        "title": "texlab.completion.matcher",
+        "type": "choice",
+        "default": "fuzzy-ignore-case",
+        "options": [
+          "fuzzy",
+          "fuzzy-ignore-case",
+          "prefix",
+          "prefix-ignore-case"
+        ],
+        "description": "%texlab.completion.matcher.description%"
+      },
+      {
+        "key": "texlab.inlayHints.labelDefinitions",
+        "title": "texlab.inlayHints.labelDefinitions",
+        "type": "boolean",
+        "default": true,
+        "description": "%texlab.inlayHints.labelDefinitions.description%"
+      },
+      {
+        "key": "texlab.inlayHints.labelReferences",
+        "title": "texlab.inlayHints.labelReferences",
+        "type": "boolean",
+        "default": true,
+        "description": "%texlab.inlayHints.labelReferences.description%"
+      },
+      {
+        "key": "texlab.inlayHints.maxLength",
+        "title": "texlab.inlayHints.maxLength",
+        "type": "string",
+        "default": "",
+        "placeholder": "%value.unset%",
+        "pattern": "[0-9]*",
+        "patternMessage": "%value.length%",
+        "description": "%texlab.inlayHints.maxLength.description%"
+      },
+      {
+        "key": "texlab.experimental.followPackageLinks",
+        "title": "texlab.experimental.followPackageLinks",
+        "type": "boolean",
+        "default": true,
+        "description": "%texlab.experimental.followPackageLinks.description%"
+      },
+      {
+        "key": "texlab.experimental.mathEnvironments",
+        "title": "texlab.experimental.mathEnvironments",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.mathEnvironments.description%"
+      },
+      {
+        "key": "texlab.experimental.enumEnvironments",
+        "title": "texlab.experimental.enumEnvironments",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.enumEnvironments.description%"
+      },
+      {
+        "key": "texlab.experimental.verbatimEnvironments",
+        "title": "texlab.experimental.verbatimEnvironments",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.verbatimEnvironments.description%"
+      },
+      {
+        "key": "texlab.experimental.citationCommands",
+        "title": "texlab.experimental.citationCommands",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.citationCommands.description%"
+      },
+      {
+        "key": "texlab.experimental.labelDefinitionCommands",
+        "title": "texlab.experimental.labelDefinitionCommands",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.labelDefinitionCommands.description%"
+      },
+      {
+        "key": "texlab.experimental.labelReferenceCommands",
+        "title": "texlab.experimental.labelReferenceCommands",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.labelReferenceCommands.description%"
+      },
+      {
+        "key": "texlab.experimental.labelReferenceRangeCommands",
+        "title": "texlab.experimental.labelReferenceRangeCommands",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.labelReferenceRangeCommands.description%"
+      },
+      {
+        "key": "texlab.experimental.labelDefinitionPrefixes",
+        "title": "texlab.experimental.labelDefinitionPrefixes",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.labelDefinitionPrefixes.description%"
+      },
+      {
+        "key": "texlab.experimental.labelReferencePrefixes",
+        "title": "texlab.experimental.labelReferencePrefixes",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.labelReferencePrefixes.description%"
+      },
+      {
+        "key": "texlab.experimental.glossaryReferenceCommands",
+        "title": "texlab.experimental.glossaryReferenceCommands",
+        "type": "string",
+        "default": "[]",
+        "multiline": true,
+        "description": "%texlab.experimental.glossaryReferenceCommands.description%"
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "latex",
+        "platforms": [
+          "macos"
+        ],
+        "localBin": [],
+        "command": "node ~/Library/'Application Support'/winc/plugins/xuestrange.texlab/lib/main.mjs lsp TX_texlab_build_executable=${setting:texlab.build.executable} TX_texlab_build_args=${setting:texlab.build.args} TX_texlab_build_forwardSearchAfter=${setting:texlab.build.forwardSearchAfter} TX_texlab_build_onSave=${setting:texlab.build.onSave} TX_texlab_build_useFileList=${setting:texlab.build.useFileList} TX_texlab_build_auxDirectory=${setting:texlab.build.auxDirectory} TX_texlab_build_logDirectory=${setting:texlab.build.logDirectory} TX_texlab_build_pdfDirectory=${setting:texlab.build.pdfDirectory} TX_texlab_build_filename=${setting:texlab.build.filename} TX_texlab_forwardSearch_executable=${setting:texlab.forwardSearch.executable} TX_texlab_forwardSearch_args=${setting:texlab.forwardSearch.args} TX_texlab_chktex_onOpenAndSave=${setting:texlab.chktex.onOpenAndSave} TX_texlab_chktex_onEdit=${setting:texlab.chktex.onEdit} TX_texlab_chktex_additionalArgs=${setting:texlab.chktex.additionalArgs} TX_texlab_server_trace=${setting:texlab.server.trace} TX_texlab_server_logFile=${setting:texlab.server.logFile} TX_texlab_server_path=${setting:texlab.server.path} TX_texlab_bibtexFormatter=${setting:texlab.bibtexFormatter} TX_texlab_formatterLineLength=${setting:texlab.formatterLineLength} TX_texlab_latexFormatter=${setting:texlab.latexFormatter} TX_texlab_latexindent_local=${setting:texlab.latexindent.local} TX_texlab_latexindent_modifyLineBreaks=${setting:texlab.latexindent.modifyLineBreaks} TX_texlab_latexindent_replacement=${setting:texlab.latexindent.replacement} TX_texlab_diagnostics_allowedPatterns=${setting:texlab.diagnostics.allowedPatterns} TX_texlab_diagnostics_ignoredPatterns=${setting:texlab.diagnostics.ignoredPatterns} TX_texlab_symbols_allowedPatterns=${setting:texlab.symbols.allowedPatterns} TX_texlab_symbols_ignoredPatterns=${setting:texlab.symbols.ignoredPatterns} TX_texlab_symbols_customEnvironments=${setting:texlab.symbols.customEnvironments} TX_texlab_hover_symbols=${setting:texlab.hover.symbols} TX_texlab_completion_matcher=${setting:texlab.completion.matcher} TX_texlab_inlayHints_labelDefinitions=${setting:texlab.inlayHints.labelDefinitions} TX_texlab_inlayHints_labelReferences=${setting:texlab.inlayHints.labelReferences} TX_texlab_inlayHints_maxLength=${setting:texlab.inlayHints.maxLength} TX_texlab_experimental_followPackageLinks=${setting:texlab.experimental.followPackageLinks} TX_texlab_experimental_mathEnvironments=${setting:texlab.experimental.mathEnvironments} TX_texlab_experimental_enumEnvironments=${setting:texlab.experimental.enumEnvironments} TX_texlab_experimental_verbatimEnvironments=${setting:texlab.experimental.verbatimEnvironments} TX_texlab_experimental_citationCommands=${setting:texlab.experimental.citationCommands} TX_texlab_experimental_labelDefinitionCommands=${setting:texlab.experimental.labelDefinitionCommands} TX_texlab_experimental_labelReferenceCommands=${setting:texlab.experimental.labelReferenceCommands} TX_texlab_experimental_labelReferenceRangeCommands=${setting:texlab.experimental.labelReferenceRangeCommands} TX_texlab_experimental_labelDefinitionPrefixes=${setting:texlab.experimental.labelDefinitionPrefixes} TX_texlab_experimental_labelReferencePrefixes=${setting:texlab.experimental.labelReferencePrefixes} TX_texlab_experimental_glossaryReferenceCommands=${setting:texlab.experimental.glossaryReferenceCommands}"
+      },
+      {
+        "language": "latex",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "localBin": [],
+        "command": "node",
+        "args": [
+          "-e",
+          "const {join,isAbsolute}=require('node:path'),env=process.env,home=require('node:os').homedir();const xdg=env.XDG_CONFIG_HOME||'';const base=process.platform==='win32'?(env.APPDATA||home):(isAbsolute(xdg)?xdg:join(home,'.config'));if(!isAbsolute(base))throw Error('Invalid Winc config path');process.argv[1]=join(base,'winc/plugins/xuestrange.texlab/lib/main.mjs');import(require('node:url').pathToFileURL(process.argv[1]).href);",
+          "texlab-winc",
+          "lsp",
+          "TX_texlab_build_executable=${setting:texlab.build.executable}",
+          "TX_texlab_build_args=${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter=${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave=${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList=${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory=${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory=${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory=${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename=${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable=${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args=${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave=${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit=${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs=${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace=${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile=${setting:texlab.server.logFile}",
+          "TX_texlab_server_path=${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter=${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength=${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter=${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local=${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks=${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement=${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns=${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns=${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns=${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns=${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments=${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols=${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher=${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions=${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences=${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength=${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks=${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments=${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments=${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments=${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands=${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands=${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands=${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands=${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes=${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes=${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands=${setting:texlab.experimental.glossaryReferenceCommands}"
+        ]
+      },
+      {
+        "language": "bibtex",
+        "platforms": [
+          "macos"
+        ],
+        "localBin": [],
+        "command": "node ~/Library/'Application Support'/winc/plugins/xuestrange.texlab/lib/main.mjs lsp TX_texlab_build_executable=${setting:texlab.build.executable} TX_texlab_build_args=${setting:texlab.build.args} TX_texlab_build_forwardSearchAfter=${setting:texlab.build.forwardSearchAfter} TX_texlab_build_onSave=${setting:texlab.build.onSave} TX_texlab_build_useFileList=${setting:texlab.build.useFileList} TX_texlab_build_auxDirectory=${setting:texlab.build.auxDirectory} TX_texlab_build_logDirectory=${setting:texlab.build.logDirectory} TX_texlab_build_pdfDirectory=${setting:texlab.build.pdfDirectory} TX_texlab_build_filename=${setting:texlab.build.filename} TX_texlab_forwardSearch_executable=${setting:texlab.forwardSearch.executable} TX_texlab_forwardSearch_args=${setting:texlab.forwardSearch.args} TX_texlab_chktex_onOpenAndSave=${setting:texlab.chktex.onOpenAndSave} TX_texlab_chktex_onEdit=${setting:texlab.chktex.onEdit} TX_texlab_chktex_additionalArgs=${setting:texlab.chktex.additionalArgs} TX_texlab_server_trace=${setting:texlab.server.trace} TX_texlab_server_logFile=${setting:texlab.server.logFile} TX_texlab_server_path=${setting:texlab.server.path} TX_texlab_bibtexFormatter=${setting:texlab.bibtexFormatter} TX_texlab_formatterLineLength=${setting:texlab.formatterLineLength} TX_texlab_latexFormatter=${setting:texlab.latexFormatter} TX_texlab_latexindent_local=${setting:texlab.latexindent.local} TX_texlab_latexindent_modifyLineBreaks=${setting:texlab.latexindent.modifyLineBreaks} TX_texlab_latexindent_replacement=${setting:texlab.latexindent.replacement} TX_texlab_diagnostics_allowedPatterns=${setting:texlab.diagnostics.allowedPatterns} TX_texlab_diagnostics_ignoredPatterns=${setting:texlab.diagnostics.ignoredPatterns} TX_texlab_symbols_allowedPatterns=${setting:texlab.symbols.allowedPatterns} TX_texlab_symbols_ignoredPatterns=${setting:texlab.symbols.ignoredPatterns} TX_texlab_symbols_customEnvironments=${setting:texlab.symbols.customEnvironments} TX_texlab_hover_symbols=${setting:texlab.hover.symbols} TX_texlab_completion_matcher=${setting:texlab.completion.matcher} TX_texlab_inlayHints_labelDefinitions=${setting:texlab.inlayHints.labelDefinitions} TX_texlab_inlayHints_labelReferences=${setting:texlab.inlayHints.labelReferences} TX_texlab_inlayHints_maxLength=${setting:texlab.inlayHints.maxLength} TX_texlab_experimental_followPackageLinks=${setting:texlab.experimental.followPackageLinks} TX_texlab_experimental_mathEnvironments=${setting:texlab.experimental.mathEnvironments} TX_texlab_experimental_enumEnvironments=${setting:texlab.experimental.enumEnvironments} TX_texlab_experimental_verbatimEnvironments=${setting:texlab.experimental.verbatimEnvironments} TX_texlab_experimental_citationCommands=${setting:texlab.experimental.citationCommands} TX_texlab_experimental_labelDefinitionCommands=${setting:texlab.experimental.labelDefinitionCommands} TX_texlab_experimental_labelReferenceCommands=${setting:texlab.experimental.labelReferenceCommands} TX_texlab_experimental_labelReferenceRangeCommands=${setting:texlab.experimental.labelReferenceRangeCommands} TX_texlab_experimental_labelDefinitionPrefixes=${setting:texlab.experimental.labelDefinitionPrefixes} TX_texlab_experimental_labelReferencePrefixes=${setting:texlab.experimental.labelReferencePrefixes} TX_texlab_experimental_glossaryReferenceCommands=${setting:texlab.experimental.glossaryReferenceCommands}"
+      },
+      {
+        "language": "bibtex",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "localBin": [],
+        "command": "node",
+        "args": [
+          "-e",
+          "const {join,isAbsolute}=require('node:path'),env=process.env,home=require('node:os').homedir();const xdg=env.XDG_CONFIG_HOME||'';const base=process.platform==='win32'?(env.APPDATA||home):(isAbsolute(xdg)?xdg:join(home,'.config'));if(!isAbsolute(base))throw Error('Invalid Winc config path');process.argv[1]=join(base,'winc/plugins/xuestrange.texlab/lib/main.mjs');import(require('node:url').pathToFileURL(process.argv[1]).href);",
+          "texlab-winc",
+          "lsp",
+          "TX_texlab_build_executable=${setting:texlab.build.executable}",
+          "TX_texlab_build_args=${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter=${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave=${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList=${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory=${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory=${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory=${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename=${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable=${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args=${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave=${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit=${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs=${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace=${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile=${setting:texlab.server.logFile}",
+          "TX_texlab_server_path=${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter=${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength=${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter=${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local=${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks=${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement=${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns=${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns=${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns=${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns=${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments=${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols=${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher=${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions=${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences=${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength=${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks=${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments=${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments=${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments=${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands=${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands=${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands=${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands=${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes=${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes=${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands=${setting:texlab.experimental.glossaryReferenceCommands}"
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "key": "newName",
+        "title": "%input.newName%",
+        "placeholder": "%input.nameHint%",
+        "type": "text",
+        "required": true,
+        "remember": false,
+        "pattern": "[^{}\\\\\\r\\n]+"
+      }
+    ],
+    "commands": [
+      {
+        "id": "build",
+        "title": "%command.build%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.build",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "file",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      },
+      {
+        "id": "cancel-build",
+        "title": "%command.cancel-build%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.build.cancel",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      },
+      {
+        "id": "forward-search",
+        "title": "%command.forward-search%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.forwardSearch",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex"
+          ]
+        }
+      },
+      {
+        "id": "clean-auxiliary",
+        "title": "%command.clean-auxiliary%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.cleanAuxiliary",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      },
+      {
+        "id": "clean-artifacts",
+        "title": "%command.clean-artifacts%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.cleanArtifacts",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      },
+      {
+        "id": "change-environment",
+        "title": "%command.change-environment%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.changeEnvironment",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}",
+          "${input:newName}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "languages": [
+            "latex"
+          ]
+        }
+      },
+      {
+        "id": "find-environments",
+        "title": "%command.find-environments%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.findEnvironments",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex"
+          ]
+        }
+      },
+      {
+        "id": "show-dependency-graph",
+        "title": "%command.show-dependency-graph%",
+        "shell": false,
+        "command": "node",
+        "args": [
+          "${plugin:dir}/lib/main.mjs",
+          "latex.showDependencyGraph",
+          "${file:path}",
+          "${selection:startLine}",
+          "${selection:startColumn}"
+        ],
+        "env": {
+          "TX_texlab_build_executable": "${setting:texlab.build.executable}",
+          "TX_texlab_build_args": "${setting:texlab.build.args}",
+          "TX_texlab_build_forwardSearchAfter": "${setting:texlab.build.forwardSearchAfter}",
+          "TX_texlab_build_onSave": "${setting:texlab.build.onSave}",
+          "TX_texlab_build_useFileList": "${setting:texlab.build.useFileList}",
+          "TX_texlab_build_auxDirectory": "${setting:texlab.build.auxDirectory}",
+          "TX_texlab_build_logDirectory": "${setting:texlab.build.logDirectory}",
+          "TX_texlab_build_pdfDirectory": "${setting:texlab.build.pdfDirectory}",
+          "TX_texlab_build_filename": "${setting:texlab.build.filename}",
+          "TX_texlab_forwardSearch_executable": "${setting:texlab.forwardSearch.executable}",
+          "TX_texlab_forwardSearch_args": "${setting:texlab.forwardSearch.args}",
+          "TX_texlab_chktex_onOpenAndSave": "${setting:texlab.chktex.onOpenAndSave}",
+          "TX_texlab_chktex_onEdit": "${setting:texlab.chktex.onEdit}",
+          "TX_texlab_chktex_additionalArgs": "${setting:texlab.chktex.additionalArgs}",
+          "TX_texlab_server_trace": "${setting:texlab.server.trace}",
+          "TX_texlab_server_logFile": "${setting:texlab.server.logFile}",
+          "TX_texlab_server_path": "${setting:texlab.server.path}",
+          "TX_texlab_bibtexFormatter": "${setting:texlab.bibtexFormatter}",
+          "TX_texlab_formatterLineLength": "${setting:texlab.formatterLineLength}",
+          "TX_texlab_latexFormatter": "${setting:texlab.latexFormatter}",
+          "TX_texlab_latexindent_local": "${setting:texlab.latexindent.local}",
+          "TX_texlab_latexindent_modifyLineBreaks": "${setting:texlab.latexindent.modifyLineBreaks}",
+          "TX_texlab_latexindent_replacement": "${setting:texlab.latexindent.replacement}",
+          "TX_texlab_diagnostics_allowedPatterns": "${setting:texlab.diagnostics.allowedPatterns}",
+          "TX_texlab_diagnostics_ignoredPatterns": "${setting:texlab.diagnostics.ignoredPatterns}",
+          "TX_texlab_symbols_allowedPatterns": "${setting:texlab.symbols.allowedPatterns}",
+          "TX_texlab_symbols_ignoredPatterns": "${setting:texlab.symbols.ignoredPatterns}",
+          "TX_texlab_symbols_customEnvironments": "${setting:texlab.symbols.customEnvironments}",
+          "TX_texlab_hover_symbols": "${setting:texlab.hover.symbols}",
+          "TX_texlab_completion_matcher": "${setting:texlab.completion.matcher}",
+          "TX_texlab_inlayHints_labelDefinitions": "${setting:texlab.inlayHints.labelDefinitions}",
+          "TX_texlab_inlayHints_labelReferences": "${setting:texlab.inlayHints.labelReferences}",
+          "TX_texlab_inlayHints_maxLength": "${setting:texlab.inlayHints.maxLength}",
+          "TX_texlab_experimental_followPackageLinks": "${setting:texlab.experimental.followPackageLinks}",
+          "TX_texlab_experimental_mathEnvironments": "${setting:texlab.experimental.mathEnvironments}",
+          "TX_texlab_experimental_enumEnvironments": "${setting:texlab.experimental.enumEnvironments}",
+          "TX_texlab_experimental_verbatimEnvironments": "${setting:texlab.experimental.verbatimEnvironments}",
+          "TX_texlab_experimental_citationCommands": "${setting:texlab.experimental.citationCommands}",
+          "TX_texlab_experimental_labelDefinitionCommands": "${setting:texlab.experimental.labelDefinitionCommands}",
+          "TX_texlab_experimental_labelReferenceCommands": "${setting:texlab.experimental.labelReferenceCommands}",
+          "TX_texlab_experimental_labelReferenceRangeCommands": "${setting:texlab.experimental.labelReferenceRangeCommands}",
+          "TX_texlab_experimental_labelDefinitionPrefixes": "${setting:texlab.experimental.labelDefinitionPrefixes}",
+          "TX_texlab_experimental_labelReferencePrefixes": "${setting:texlab.experimental.labelReferencePrefixes}",
+          "TX_texlab_experimental_glossaryReferenceCommands": "${setting:texlab.experimental.glossaryReferenceCommands}"
+        },
+        "cwd": "${file:dir}",
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "notify",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "f5",
+        "command": "xuestrange.texlab.build",
+        "language": [
+          "latex",
+          "bibtex"
+        ]
+      },
+      {
+        "key": "ctrl+alt+f",
+        "command": "xuestrange.texlab.forward-search",
+        "language": "latex"
+      }
+    ],
+    "menus": [
+      {
+        "command": "xuestrange.texlab.forward-search",
+        "where": [
+          "editor"
+        ],
+        "when": {
+          "languages": [
+            "latex"
+          ]
+        }
+      }
+    ],
+    "buttons": [
+      {
+        "command": "xuestrange.texlab.cancel-build",
+        "where": "statusBar",
+        "icon": "winc:stop",
+        "title": "%button.cancel%",
+        "when": {
+          "languages": [
+            "latex",
+            "bibtex"
+          ]
+        }
+      }
+    ]
+  }
+}

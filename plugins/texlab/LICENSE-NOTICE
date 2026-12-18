@@ -1,0 +1,12 @@
+TexLab for Winc
+SPDX-License-Identifier: GPL-3.0-only
+
+This independent Winc port adapts the settings, command definitions and
+keybindings of the TexLab extension for Visual Studio Code, version 5.26.0,
+by the texlab-vscode contributors (publisher efoerster).
+https://github.com/latex-lsp/texlab-vscode/tree/c8d3ecd629616aee74a31ce4280436f9b6ab7343
+
+Modifications dated 2026-12-18 include a Winc manifest, Chinese translations,
+a BibTeX grammar and a Node.js bridge for language-server and editor commands.
+This distribution contains no binaries from Winc, VS Code or TexLab.
+See LICENSE for the terms of the GNU General Public License, version 3.

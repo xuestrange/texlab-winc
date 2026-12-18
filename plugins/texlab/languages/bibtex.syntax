@@ -1,0 +1,55 @@
+language bibtex
+name BibTeX
+extensions bib
+comment line "%"
+indent-unit "  "
+indent-after "{("
+surround "$"
+editor single-quotes
+
+# Entry type, citation key, then fields. Braces in values may nest.
+mode file kind comment
+  /(?i:@comment)[ \t]*\{/   comment push ignored
+  /(?i:@comment)[ \t]*\(/   comment push ignoredParen
+  /(?i:@string|@preamble)[ \t]*[{(]/  keyword push fields
+  /@[A-Za-z][A-Za-z0-9_-]*[ \t]*[{(]/   keyword push citekey
+  /%.*$/   comment
+  /[^@%]+/   comment
+
+mode ignored kind comment
+  /\{/   comment open
+  /\}/   comment close
+  /[^{}]+/   comment
+mode ignoredParen kind comment
+  /\(/   comment open
+  /\)/   comment close
+  /[^()]+/   comment
+
+mode citekey
+  /[ \t]+/    skip
+  /[^ \t,{}()]+/    tag
+  /,/    separator switch fields
+  /[})]/    separator pop
+
+mode fields
+  /[ \t]+/    skip
+  /%.*$/    comment
+  /[A-Za-z_][A-Za-z0-9_:-]*[ \t]*=/    property ahead /[ \t]*=/
+  /[A-Za-z_][A-Za-z0-9_:-]*/    variable
+  /[0-9]+/    number
+  /[=,#]/    separator
+  /"/    string push quoted
+  /\{/    string push braced
+  /[})]/    separator pop
+
+mode braced kind string
+  /\\(?:[A-Za-z@]+|.)/    escape
+  /\{/    string open
+  /\}/    string close
+  /[^{}\\]+/    string
+
+mode quoted kind string
+  /\\(?:[A-Za-z@]+|.)/    escape
+  /\{/    string push braced
+  /"/    string pop
+  /[^"{\\]+/    string

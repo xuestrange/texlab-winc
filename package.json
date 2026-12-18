@@ -1,0 +1,15 @@
+{
+  "name": "texlab-winc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TexLab for Winc",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node tools/generate.mjs && node tools/bundle.mjs",
+    "check": "winc plugin check plugins/texlab",
+    "test": "node --test test/*.test.mjs",
+    "package": "npm run build && npm run check && winc plugin pack plugins/texlab"
+  }
+}
