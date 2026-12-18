@@ -26,7 +26,7 @@
 ## 在 Winc 里看编译后的 PDF
 
 1. 在 `.tex` 文件按 **F5** 保存并编译。默认使用 `latexmk -pdf`，F5 保持当前布局。
-2. 点击工具栏或右键菜单里的 **TexLab · 分栏预览 PDF**，也可按 **Ctrl+Alt+F**（macOS 为 **Control+Option+F**）。三个入口都调用 Winc 的 `showPreviewSplit`，显示左侧源码与右侧 PDF。它们不会按光标行跳转，也不会调用外部阅读器。
+2. 点击工具栏或右键菜单里的 **TexLab · 分栏预览 PDF**，也可按 **Ctrl+Alt+F**（macOS 为 **Control+Option+F**）。三个入口都调用 Winc 的 `showPreviewSplit`，显示左侧源码与右侧 PDF。它们不会按光标行跳转，也不会调用外部阅读器。启用 Vim 后，若组合键被拦截，在 macOS 的 VS Code 键位方案下还可按 **⌘K** 再按 **V**。
 3. 启用 SyncTeX 时，PDF 会跟随源码视口顶部的行。Vim 用户可在普通模式按 `zt` 将光标行移至顶部。反向定位时，在 PDF 正文上按住 **⌘** 单击（其他系统为 **Ctrl** 单击）。
 
 首次打开分栏和保存 `.tex` 时，Winc 会请求预览。插件优先复用 F5 生成的最新 PDF 和可用的 `.log`、`.synctex.gz`。若检测到正在编译，则等待 TexLab 完成。没有可复用的 PDF 且未检测到正在编译时，插件调用 `latexmk`，将预览结果写入 Winc 缓存。若文件没有未保存的改动，F5 完成后预览可能仍显示旧内容，请回到源码按 **⌘S / Ctrl+S**。
